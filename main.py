@@ -31,7 +31,6 @@ def public_info():
         "message": "Welcome stranger! This info is public."
     }
 
-from fastapi import Header, HTTPException
 
 @app.get("/protected/profile")
 def protected_profile(authorization: str = Header(None)):
@@ -44,10 +43,20 @@ def protected_profile(authorization: str = Header(None)):
 
     token = authorization.split(" ")[1]
 
-    return {
-        "message": "Protected route accessed",
-        "access_token": token
-    }
+    try:
+        response = supabase.auth.get_user(token)
+
+        return {
+            "id": response.user.id,
+            "email": response.user.email,
+            "created_at": response.user.created_at
+        }
+
+    except AuthApiError:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token"
+        )
 
 @app.post("/auth/signup", status_code=201)
 def signup(user: AuthRequest):
