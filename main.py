@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from dotenv import load_dotenv
 from supabase import create_client
 from schemas import AuthRequest
@@ -23,6 +23,30 @@ app = FastAPI()
 def root():
     return {
         "message": "Server running and connected to Supabase"
+    }
+
+@app.get("/public/info")
+def public_info():
+    return {
+        "message": "Welcome stranger! This info is public."
+    }
+
+from fastapi import Header, HTTPException
+
+@app.get("/protected/profile")
+def protected_profile(authorization: str = Header(None)):
+
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=401,
+            detail="Access token required"
+        )
+
+    token = authorization.split(" ")[1]
+
+    return {
+        "message": "Protected route accessed",
+        "access_token": token
     }
 
 @app.post("/auth/signup", status_code=201)
