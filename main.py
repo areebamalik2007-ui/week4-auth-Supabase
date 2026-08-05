@@ -1,6 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from dotenv import load_dotenv
 from supabase import create_client
+from schemas import AuthRequest
+from supabase_auth.errors import AuthApiError
 import os
 
 # Load environment variables
@@ -22,3 +24,56 @@ def root():
     return {
         "message": "Server running and connected to Supabase"
     }
+
+@app.post("/auth/signup", status_code=201)
+def signup(user: AuthRequest):
+
+    if not user.email or not user.password:
+        raise HTTPException(
+            status_code=400,
+            detail="Email and password are required"
+        )
+
+    try:
+        response = supabase.auth.sign_up(
+            {
+                "email": user.email,
+                "password": user.password,
+            }
+        )
+
+        return response.user
+
+    except AuthApiError as e:
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        )
+
+@app.post("/auth/login")
+def login(user: AuthRequest):
+
+    if not user.email or not user.password:
+        raise HTTPException(
+            status_code=400,
+            detail="Email and password are required"
+        )
+
+    try:
+        response = supabase.auth.sign_in_with_password(
+            {
+                "email": user.email,
+                "password": user.password
+            }
+        )
+
+        return {
+            "access_token": response.session.access_token,
+            "refresh_token": response.session.refresh_token
+        }
+
+    except AuthApiError as e:
+        raise HTTPException(
+            status_code=401,
+            detail=str(e)
+        )
