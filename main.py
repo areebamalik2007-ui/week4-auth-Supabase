@@ -1,19 +1,9 @@
-from fastapi import FastAPI, HTTPException, Header
-from dotenv import load_dotenv
-from supabase import create_client
+from fastapi import FastAPI, HTTPException, Header, status
 from schemas import AuthRequest
 from supabase_auth.errors import AuthApiError
-import os
-
-# Load environment variables
-load_dotenv()
-
-# Read credentials from .env
-SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY")
-
-# Create Supabase client
-supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+from supabase_client import supabase
+from fastapi import Depends
+from auth import get_current_user
 
 # Create FastAPI app
 app = FastAPI()
@@ -33,30 +23,12 @@ def public_info():
 
 
 @app.get("/protected/profile")
-def protected_profile(authorization: str = Header(None)):
-
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(
-            status_code=401,
-            detail="Access token required"
-        )
-
-    token = authorization.split(" ")[1]
-
-    try:
-        response = supabase.auth.get_user(token)
-
-        return {
-            "id": response.user.id,
-            "email": response.user.email,
-            "created_at": response.user.created_at
-        }
-
-    except AuthApiError:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid or expired token"
-        )
+def protected_profile(user=Depends(get_current_user)):
+    return {
+        "id": user.id,
+        "email": user.email,
+        "created_at": user.created_at
+    }
 
 @app.post("/auth/signup", status_code=201)
 def signup(user: AuthRequest):
@@ -110,3 +82,17 @@ def login(user: AuthRequest):
             status_code=401,
             detail=str(e)
         )
+
+@app.get("/protected/dashboard")
+def dashboard(user=Depends(get_current_user)):
+    return {
+        "message": f"Welcome {user.email}",
+        "dashboard": {
+            "projects": 5,
+            "tasks": 12
+        }
+    }
+
+@app.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(user=Depends(get_current_user)):
+    supabase.auth.sign_out()
