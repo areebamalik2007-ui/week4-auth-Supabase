@@ -1,23 +1,17 @@
-from fastapi import Depends, HTTPException, Header
-from supabase import Client
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from supabase_auth.errors import AuthApiError
+
 from supabase_client import supabase
 
+# Swagger Bearer authentication scheme
+security = HTTPBearer()
+
+
 def get_current_user(
-    authorization: str = Header(None)
+    credentials: HTTPAuthorizationCredentials = Depends(security)
 ):
-    if not authorization:
-        raise HTTPException(
-            status_code=401,
-            detail="Authorization header missing"
-        )
-
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid authorization header"
-        )
-
-    token = authorization.split(" ")[1]
+    token = credentials.credentials
 
     try:
         response = supabase.auth.get_user(token)
@@ -30,8 +24,8 @@ def get_current_user(
 
         return response.user
 
-    except Exception:
+    except AuthApiError:
         raise HTTPException(
             status_code=401,
-            detail="Invalid token"
+            detail="Invalid or expired token"
         )
